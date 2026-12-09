@@ -209,6 +209,9 @@ class ManifestUploadController extends ApiController
     {
         $db = \Config\Database::connect();
 
+        // Fetch boat info (needed for reserved seat map lookup)
+        $boat = $db->table('boat')->where('id', $boatId)->get()->getFirstRow('array');
+
         // Fetch ALL seats for this boat (regardless of global status flag —
         // we scope availability per trip_date using manifest_tickets instead)
 
@@ -217,7 +220,10 @@ class ManifestUploadController extends ApiController
         $reservedSeatMap = [
             'mola'               => ['9A','9B','9C','9D','9E','9F','9G','9H','9I','9J'],
             'la vela'            => ['9D','9E','9F'],
-            'la luna'            => ['9C','9D'],  // Row 9 only has B,A (toilet on left)
+            // La Luna row 9: only 9A and 9B exist (toilet on left side).
+            // Nothing to reserve here — 9A/9B are valid seats.
+            // The non-existent 9C/9D are simply not in the seat table.
+            'la luna'            => [],
             'la brisa'           => ['1A','1B','1C','1D','1E','1F','1G','1H'],
             'marina srikandi 2'  => ['1A','1B','1E','1F', '2A','2B','2E','2F'],  // Row 1-2 reserved
         ];
@@ -1625,16 +1631,18 @@ class ManifestUploadController extends ApiController
             $allSeats = $db->table('seat')
                 ->where('boat_id', $upload['boat_id'])
                 ->where('status !=', 'disabled')
-                ->orderBy('seat_number', 'ASC')
+                ->orderBy('CAST(seat_number AS UNSIGNED)', 'DESC')
+                ->orderBy('seat_number', 'DESC')
                 ->get()->getResultArray();
 
             // For certain boats: auto-assign must skip reserved seats (manual-only)
             $reservedSeatMapAuto = [
                 'mola'               => ['9A','9B','9C','9D','9E','9F','9G','9H','9I','9J'],
                 'la vela'            => ['9D','9E','9F'],
-                'la luna'            => ['9A','9B'],
+                // La Luna row 9 only has 9A and 9B — both are valid assignable seats.
+                'la luna'            => [],
                 'la brisa'           => ['1A','1B','1C','1D','1E','1F','1G','1H'],
-                'marina srikandi 2'  => ['1A','1B','1E','1F', '2A','2B','2E','2F'],  // Row 1-2 reserved
+                'marina srikandi 2'  => ['1A','1B','1E','1F', '2A','2B','2E','2F'],
             ];
             $boatNameLower  = strtolower($upload['boat_name'] ?? '');
             $reservedAuto   = [];
