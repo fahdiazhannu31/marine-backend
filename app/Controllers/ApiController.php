@@ -1019,12 +1019,19 @@ class ApiController extends BaseController
 
     protected function isAdminUser(): bool
     {
+        // Support Bearer token from Authorization header OR ?token= query param
+        // (query param needed for window.open() PDF/download endpoints where
+        //  browser cannot send Authorization headers)
         $authHeader = $this->request->getHeaderLine('Authorization');
-        if (!str_starts_with($authHeader, 'Bearer ')) {
-            return false;
+        if (str_starts_with($authHeader, 'Bearer ')) {
+            $rawToken = substr($authHeader, 7);
+        } else {
+            // Fallback: read from ?token= query param (for PDF/download endpoints)
+            $rawToken = trim($this->request->getGet('token') ?? '');
+            if ($rawToken === '') {
+                return false;
+            }
         }
-
-        $rawToken = substr($authHeader, 7);
         
         // Direct query - handle both raw (legacy) and hashed tokens
         $db = \Config\Database::connect();

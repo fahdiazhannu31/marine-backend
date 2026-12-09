@@ -159,10 +159,6 @@ $routes->group('', ['filter' => 'apiauth:admin'], function ($routes) {
     $routes->put('/api/admin/manifest/baggage/(:num)',                   'ManifestUploadController::updateBaggage/$1');
     $routes->delete('/api/admin/manifest/baggage/(:num)',                'ManifestUploadController::deleteBaggage/$1');
     $routes->post('/api/admin/manifest/baggage/(:num)/mark-printed',     'ManifestUploadController::markBaggagePrinted/$1');
-    $routes->get('/api/admin/manifest/baggage-tag-pdf/(:num)',           'ManifestUploadController::baggageTagPdf/$1');
-    $routes->get('/api/admin/manifest/boarding-pass/(:num)',             'ManifestUploadController::boardingPass/$1');
-    $routes->get('/api/admin/manifest/boarding-pass-template/(:num)',    'ManifestUploadController::boardingPassTemplate/$1');
-    $routes->post('/api/admin/manifest/boarding-pass-self-service',      'ManifestUploadController::boardingPassSelfService');
     $routes->get('/api/admin/manifest/group-qr-codes/(:num)',            'ManifestUploadController::getGroupQrCodes/$1');
     $routes->post('/api/admin/manifest/send-group-qr-emails',            'ManifestUploadController::sendGroupQrEmails');
     $routes->get('/api/admin/manifest/qr-image/(:segment)',              'ManifestUploadController::serveQrImage/$1');
@@ -176,8 +172,7 @@ $routes->group('', ['filter' => 'apiauth:admin'], function ($routes) {
     $routes->post('/api/admin/manifest/checkin-bulk',                    'ManifestUploadController::checkinBulk');
     $routes->get('/api/admin/manifest/final/(:num)',                     'ManifestUploadController::getManifestFinal/$1');
     $routes->get('/api/admin/manifest/export-excel/(:num)',              'ManifestUploadController::exportExcel/$1');
-    $routes->get('/api/admin/manifest/crew-checkins/(:num)',             'ManifestUploadController::getCrewCheckins/$1');
-    $routes->post('/api/admin/manifest/tickets/switch-seat',             'ManifestUploadController::switchSeat');
+    $routes->get('/api/admin/manifest/crew-checkins/(:num)',             'ManifestUploadController::getCrewCheckins/$1');    $routes->post('/api/admin/manifest/tickets/switch-seat',             'ManifestUploadController::switchSeat');
 
     // ─── Crew Management ─────────────────────────────────────────────────────
     $routes->get('/api/admin/crew',                                   'CrewController::index');
@@ -228,6 +223,16 @@ $routes->group('', ['filter' => 'apiauth:admin'], function ($routes) {
 // OPTIONS preflight handlers (no auth needed for CORS preflight)
 $routes->options('/api/admin/manifest/(:any)', 'ManifestUploadController::preflight');
 $routes->options('/api/admin/(:any)', 'ApiController::options');
+
+// PDF/streaming endpoints — opened via window.open() or <a href> so browser
+// cannot send Authorization header. These do their own isAdminUser() check
+// internally (session-based) OR accept a short-lived token via ?token= query param.
+$routes->get('/api/admin/manifest/boarding-pass/(:num)',             'ManifestUploadController::boardingPass/$1');
+$routes->get('/api/admin/manifest/boarding-pass-template/(:num)',    'ManifestUploadController::boardingPassTemplate/$1');
+$routes->post('/api/admin/manifest/boarding-pass-self-service',      'ManifestUploadController::boardingPassSelfService');
+$routes->get('/api/admin/manifest/baggage-tag-pdf/(:num)',           'ManifestUploadController::baggageTagPdf/$1');
+$routes->get('/api/admin/manifest/export-excel/(:num)',              'ManifestUploadController::exportExcel/$1');
+$routes->get('/api/admin/manifest/crew-checkins/(:num)',             'ManifestUploadController::getCrewCheckins/$1');
 
 // Public (no auth) — group boarding pass page
 $routes->options('/api/group-boarding-pass',        'ManifestUploadController::preflight');

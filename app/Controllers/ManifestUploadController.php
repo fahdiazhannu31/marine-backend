@@ -1461,13 +1461,18 @@ class ManifestUploadController extends ApiController
 
     private function getAuthUserId(): int
     {
+        // Support Bearer token from Authorization header OR ?token= query param
         $authHeader = $this->request->getHeaderLine('Authorization');
-        if (!str_starts_with($authHeader, 'Bearer ')) {
-            return 0;
+        if (str_starts_with($authHeader, 'Bearer ')) {
+            $rawToken = substr($authHeader, 7);
+        } else {
+            $rawToken = trim($this->request->getGet('token') ?? '');
         }
-        $rawToken = substr($authHeader, 7);
-        $db       = \Config\Database::connect();
-        $row      = $db->table('api_tokens')
+
+        if (!$rawToken) return 0;
+
+        $db  = \Config\Database::connect();
+        $row = $db->table('api_tokens')
             ->where('token', $rawToken)
             ->orWhere('token', hash('sha256', $rawToken))
             ->where('expires_at >', date('Y-m-d H:i:s'))
