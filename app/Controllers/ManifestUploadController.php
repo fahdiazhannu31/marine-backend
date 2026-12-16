@@ -250,6 +250,35 @@ class ManifestUploadController extends ApiController
             ->get()
             ->getResultArray();
 
+        // For two-deck boats (Mola-Mola, Srikandi 18):
+        // Re-sort so lower deck (back→front) comes before upper deck (back→front).
+        // Detect by boat name containing 'mola' or 'srikandi 18'.
+        $boatNameLower = strtolower($boat['boat_name'] ?? '');
+        $deckSplit = null;
+        if (str_contains($boatNameLower, 'mola')) {
+            $deckSplit = 15; // row < 15 = bawah, row >= 15 = atas (Mola-Mola)
+        } elseif (str_contains($boatNameLower, 'srikandi 18')) {
+            $deckSplit = 14; // row < 14 = bawah, row >= 14 = atas (Srikandi 18)
+        }
+
+        if ($deckSplit !== null) {
+            // Split into lower and upper deck, each sorted back→front (DESC)
+            $lowerDeck = [];
+            $upperDeck = [];
+            foreach ($allSeats as $s) {
+                preg_match('/^(\d+)/', $s['seat_number'], $m);
+                $rowNum = (int) ($m[1] ?? 0);
+                if ($rowNum < $deckSplit) {
+                    $lowerDeck[] = $s;
+                } else {
+                    $upperDeck[] = $s;
+                }
+            }
+            // Each deck already sorted DESC by the DB query above, just merge lower first
+            $allSeats = array_merge($lowerDeck, $upperDeck);
+            log_message('info', "Two-deck sort applied (deckSplit={$deckSplit}): lower=" . count($lowerDeck) . " upper=" . count($upperDeck));
+        }
+
         // Find seat IDs already assigned to another manifest on the same trip_date + direction
         // Direction must match so DEPARTURE and RETURN on the same date don't conflict
         $takenSeatIds = [];
@@ -1640,6 +1669,29 @@ class ManifestUploadController extends ApiController
                 ->orderBy('seat_number', 'DESC')
                 ->get()->getResultArray();
 
+            // Two-deck boats: lower deck first, then upper deck (each back→front)
+            $boatNameLowerManual = strtolower($upload['boat_name'] ?? '');
+            $deckSplitManual = null;
+            if (str_contains($boatNameLowerManual, 'mola')) {
+                $deckSplitManual = 15;
+            } elseif (str_contains($boatNameLowerManual, 'srikandi 18')) {
+                $deckSplitManual = 14;
+            }
+            if ($deckSplitManual !== null) {
+                $lowerDeck = [];
+                $upperDeck = [];
+                foreach ($allSeats as $s) {
+                    preg_match('/^(\d+)/', $s['seat_number'], $m);
+                    $rowNum = (int) ($m[1] ?? 0);
+                    if ($rowNum < $deckSplitManual) {
+                        $lowerDeck[] = $s;
+                    } else {
+                        $upperDeck[] = $s;
+                    }
+                }
+                $allSeats = array_merge($lowerDeck, $upperDeck);
+            }
+
             // For certain boats: auto-assign must skip reserved seats (manual-only)
             $reservedSeatMapAuto = [
                 'mola'               => ['9A','9B','9C','9D','9E','9F','9G','9H','9I','9J'],
@@ -2836,6 +2888,29 @@ public function boardingPass(int $uploadId, array $forceTicketIds = [])
             ->orderBy('CAST(seat_number AS UNSIGNED)', 'DESC')  // REVERSE: start from back
             ->orderBy('seat_number', 'DESC')
             ->get()->getResultArray();
+
+        // Two-deck boats: lower deck first (back→front), then upper deck (back→front)
+        $boatNameLowerForce = strtolower($upload['boat_name'] ?? '');
+        $deckSplitForce = null;
+        if (str_contains($boatNameLowerForce, 'mola')) {
+            $deckSplitForce = 15;
+        } elseif (str_contains($boatNameLowerForce, 'srikandi 18')) {
+            $deckSplitForce = 14;
+        }
+        if ($deckSplitForce !== null) {
+            $lowerDeck = [];
+            $upperDeck = [];
+            foreach ($allSeats as $s) {
+                preg_match('/^(\d+)/', $s['seat_number'], $m);
+                $rowNum = (int) ($m[1] ?? 0);
+                if ($rowNum < $deckSplitForce) {
+                    $lowerDeck[] = $s;
+                } else {
+                    $upperDeck[] = $s;
+                }
+            }
+            $allSeats = array_merge($lowerDeck, $upperDeck);
+        }
 
         $availableSeats = array_values(array_filter($allSeats, function ($s) use ($takenSeatIds) {
             return !in_array((int)$s['id'], $takenSeatIds, true);
